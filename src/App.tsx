@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { HeaderMenu } from "./components/HeaderMenu";
 import { LocationPicker } from "./components/LocationPicker";
 import { TideChart } from "./components/TideChart";
 import { TideSchedule } from "./components/TideSchedule";
@@ -22,6 +23,21 @@ export default function App() {
   const [tides, setTides] = useState<TidePrediction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const closePicker = useCallback(() => {
+    setPickerOpen(false);
+  }, []);
+
+  const setMenuOpenStable = useCallback((open: boolean) => {
+    setMenuOpen(open);
+  }, []);
+
+  const openPicker = useCallback(() => {
+    setMenuOpen(false);
+    setPickerOpen(true);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -77,8 +93,7 @@ export default function App() {
     setRecents(rememberLocation(next));
   }
 
-  function toggleUnits() {
-    const next = units === "metric" ? "imperial" : "metric";
+  function changeUnits(next: UnitSystem) {
     setUnits(next);
     saveUnits(next);
   }
@@ -88,23 +103,38 @@ export default function App() {
       <header className="app-header">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true" />
-          <div>
+          <div className="brand-copy">
             <p className="brand-kicker">Ocean tides</p>
             <h1>Tidely</h1>
           </div>
         </div>
-        <button type="button" className="units-toggle" onClick={toggleUnits} aria-pressed={units === "imperial"}>
-          {units === "metric" ? "Metres" : "Feet"}
-        </button>
+        <HeaderMenu
+          open={menuOpen}
+          location={location}
+          units={units}
+          onOpenChange={setMenuOpenStable}
+          onOpenLocation={openPicker}
+          onUnitsChange={changeUnits}
+        />
       </header>
 
-      <LocationPicker location={location} recents={recents} onSelect={selectLocation} />
+      <LocationPicker
+        open={pickerOpen}
+        location={location}
+        recents={recents}
+        onSelect={selectLocation}
+        onClose={closePicker}
+      />
 
       {loading && !tides ? <p className="status-banner">Loading tide predictions…</p> : null}
       {error ? <p className="status-banner status-error">{error}</p> : null}
 
       {tides ? (
         <>
+          <TideChart tides={tides} />
+          <TideSchedule tides={tides} />
+          <TideSummary tides={tides} />
+
           <section className="station-banner">
             <div>
               <p className="eyebrow">Nearest reference station</p>
@@ -117,10 +147,6 @@ export default function App() {
               </p>
             </div>
           </section>
-
-          <TideSummary tides={tides} />
-          <TideChart tides={tides} />
-          <TideSchedule tides={tides} />
 
           <footer className="app-footer">
             <p>{tides.disclaimer}</p>
