@@ -6,7 +6,7 @@ Tidely finds the nearest harmonic tide station for any coastal location, predict
 
 ## Features
 
-- Search a town, city, beach, harbour, or coordinates, or use device geolocation
+- Open **Select shore** from the banner location button to search a town, city, beach, harbour, or coordinates, or use device geolocation
 - Defaults to Whitstable, UK (`51.3606, 1.0257`)
 - Remembers the chosen location and recent places in `localStorage`
 - Harmonic predictions from the open [Neaps](https://github.com/openwatersio/neaps) tide database

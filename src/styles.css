@@ -54,7 +54,7 @@ input {
 }
 
 .app-header,
-.location-panel,
+.location-modal,
 .station-banner,
 .summary-card,
 .chart-panel,
@@ -70,14 +70,36 @@ input {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   padding: 14px 16px;
+  min-width: 0;
+  flex-wrap: nowrap;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+
+.brand-copy {
+  min-width: 0;
+}
+
+.brand-copy h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -143,8 +165,10 @@ h3 {
 }
 
 .units-toggle,
+.location-toggle,
 .btn,
-.chip {
+.chip,
+.modal-close {
   border: 1px solid var(--line);
   background: var(--bg-elev-2);
   color: var(--text);
@@ -153,21 +177,72 @@ h3 {
   cursor: pointer;
 }
 
+.units-toggle,
+.modal-close {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.location-toggle {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(12.5rem, 42vw);
+  overflow: hidden;
+}
+
+.location-toggle-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .units-toggle:hover,
+.location-toggle:hover,
 .btn:hover,
-.chip:hover {
+.chip:hover,
+.modal-close:hover {
   border-color: var(--accent);
 }
 
-.location-panel,
 .station-banner,
 .chart-panel,
-.schedule-panel {
+.schedule-panel,
+.location-modal {
   padding: 16px;
 }
 
-.location-current {
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  background: rgba(3, 8, 12, 0.72);
+}
+
+.location-modal {
+  width: min(560px, 100%);
+  max-height: min(88vh, 760px);
+  overflow: auto;
+  min-width: 0;
+}
+
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 12px;
+}
+
+.location-current {
+  min-width: 0;
+}
+
+.location-current h2 {
+  overflow-wrap: anywhere;
 }
 
 .location-label {
@@ -510,8 +585,7 @@ h3 {
   }
 
   .chart-toolbar,
-  .section-heading,
-  .app-header {
+  .section-heading {
     align-items: start;
   }
 
@@ -540,13 +614,23 @@ h3 {
   }
 
   .summary-card,
-  .location-panel,
+  .location-modal,
   .station-banner,
   .chart-panel,
   .schedule-panel,
   .app-header {
     padding: 12px;
     border-radius: 14px;
+  }
+
+  .brand-mark {
+    width: 36px;
+    height: 36px;
+  }
+
+  .location-toggle {
+    max-width: min(8.5rem, 36vw);
+    padding: 0.5rem 0.7rem;
   }
 
   .axis-label,
@@ -557,7 +641,22 @@ h3 {
 
   .units-toggle,
   .btn,
-  .chip {
+  .chip,
+  .modal-close {
     padding: 0.5rem 0.75rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .brand-kicker {
+    display: none;
+  }
+
+  .header-actions {
+    gap: 6px;
+  }
+
+  .location-toggle {
+    max-width: min(7.4rem, 34vw);
   }
 }

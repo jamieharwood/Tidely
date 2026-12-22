@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { LocationPicker } from "./components/LocationPicker";
 import { TideChart } from "./components/TideChart";
 import { TideSchedule } from "./components/TideSchedule";
@@ -15,6 +15,11 @@ import {
 } from "./lib/storage";
 import type { SavedLocation, TidePrediction, UnitSystem } from "./types";
 
+function locationButtonLabel(location: SavedLocation | null): string {
+  const name = location?.name.trim();
+  return name ? name : "Location";
+}
+
 export default function App() {
   const [location, setLocation] = useState<SavedLocation>(() => loadLocation());
   const [recents, setRecents] = useState<SavedLocation[]>(() => loadRecents());
@@ -22,6 +27,11 @@ export default function App() {
   const [tides, setTides] = useState<TidePrediction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  const closePicker = useCallback(() => {
+    setPickerOpen(false);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,28 +93,53 @@ export default function App() {
     saveUnits(next);
   }
 
+  const shoreLabel = locationButtonLabel(location);
+
   return (
     <div className="app-shell">
       <header className="app-header">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true" />
-          <div>
+          <div className="brand-copy">
             <p className="brand-kicker">Ocean tides</p>
             <h1>Tidely</h1>
           </div>
         </div>
-        <button type="button" className="units-toggle" onClick={toggleUnits} aria-pressed={units === "imperial"}>
-          {units === "metric" ? "Metres" : "Feet"}
-        </button>
+        <div className="header-actions">
+          <button
+            type="button"
+            className="location-toggle"
+            onClick={() => setPickerOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={pickerOpen}
+            aria-controls="select-shore-dialog"
+            title={shoreLabel}
+          >
+            <span className="location-toggle-label">{shoreLabel}</span>
+          </button>
+          <button type="button" className="units-toggle" onClick={toggleUnits} aria-pressed={units === "imperial"}>
+            {units === "metric" ? "Metres" : "Feet"}
+          </button>
+        </div>
       </header>
 
-      <LocationPicker location={location} recents={recents} onSelect={selectLocation} />
+      <LocationPicker
+        open={pickerOpen}
+        location={location}
+        recents={recents}
+        onSelect={selectLocation}
+        onClose={closePicker}
+      />
 
       {loading && !tides ? <p className="status-banner">Loading tide predictions…</p> : null}
       {error ? <p className="status-banner status-error">{error}</p> : null}
 
       {tides ? (
         <>
+          <TideChart tides={tides} />
+          <TideSchedule tides={tides} />
+          <TideSummary tides={tides} />
+
           <section className="station-banner">
             <div>
               <p className="eyebrow">Nearest reference station</p>
@@ -117,10 +152,6 @@ export default function App() {
               </p>
             </div>
           </section>
-
-          <TideSummary tides={tides} />
-          <TideChart tides={tides} />
-          <TideSchedule tides={tides} />
 
           <footer className="app-footer">
             <p>{tides.disclaimer}</p>
