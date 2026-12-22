@@ -27,7 +27,7 @@ function overflowMetrics() {
   const overflowX = doc.scrollWidth - doc.clientWidth;
   const clipped = [];
   for (const el of document.querySelectorAll(
-    "h1, h2, h3, h4, p, button, .station-name, .scrub-readout, .summary-value, .location-toggle-label",
+    "h1, h2, h3, h4, p, button, .station-name, .scrub-readout, .summary-value, .menu-location-label",
   )) {
     const style = getComputedStyle(el);
     if (style.display === "none" || style.visibility === "hidden") continue;
@@ -58,25 +58,21 @@ for (const viewport of viewports) {
     const summary = document.querySelector(".summary-grid");
     const station = document.querySelector(".station-banner");
     const inlinePicker = document.querySelector(".location-panel");
-    const locationButton = document.querySelector(".location-toggle");
-    const unitsButton = document.querySelector(".units-toggle");
+    const menuButton = document.querySelector(".menu-btn");
+    const standaloneLocation = document.querySelector(".app-header .location-toggle");
+    const standaloneUnits = document.querySelector(".app-header .units-toggle");
     const order = [header, chart, schedule, summary, station].map((node) =>
       node ? [...document.querySelectorAll(".app-shell > *")].indexOf(node) : -1,
     );
     const headerBox = header?.getBoundingClientRect();
-    const locationBox = locationButton?.getBoundingClientRect();
-    const unitsBox = unitsButton?.getBoundingClientRect();
     const title = document.querySelector("h1");
     return {
       inlinePicker: Boolean(inlinePicker),
-      locationLabel: locationButton?.textContent?.trim() ?? "",
+      menuButton: Boolean(menuButton),
+      standaloneControls: Boolean(standaloneLocation || standaloneUnits),
       titleClipped: Boolean(title && title.scrollWidth > title.clientWidth + 1),
       order,
       headerOverflow: headerBox ? headerBox.right - document.documentElement.clientWidth : 0,
-      buttonsAligned:
-        locationBox && unitsBox
-          ? Math.abs(locationBox.top - unitsBox.top) <= 2 && locationBox.right <= unitsBox.left + 1
-          : false,
     };
   });
 
@@ -86,17 +82,17 @@ for (const viewport of viewports) {
   if (layout.inlinePicker) {
     failures.push(`${viewport.name}: inline Select shore card is still on the page`);
   }
-  if (!layout.locationLabel) {
-    failures.push(`${viewport.name}: location button is missing a label`);
+  if (!layout.menuButton) {
+    failures.push(`${viewport.name}: hamburger menu button is missing`);
+  }
+  if (layout.standaloneControls) {
+    failures.push(`${viewport.name}: standalone location or units controls are still in the banner`);
   }
   if (layout.titleClipped) {
     failures.push(`${viewport.name}: Tidely title is truncated`);
   }
   if (layout.order.some((index) => index < 0) || layout.order.some((index, i) => i > 0 && index <= layout.order[i - 1])) {
     failures.push(`${viewport.name}: unexpected section order ${layout.order.join(",")}`);
-  }
-  if (!layout.buttonsAligned) {
-    failures.push(`${viewport.name}: location button is not aligned next to the units toggle`);
   }
   if (layout.headerOverflow > 1) {
     failures.push(`${viewport.name}: banner overflows by ${layout.headerOverflow}px`);
@@ -108,8 +104,44 @@ for (const viewport of viewports) {
     failures.push(`${viewport.name}: clipped ${metrics.clipped.join(" | ")}`);
   }
 
-  await page.locator(".location-toggle").click();
+  await page.locator(".menu-btn").click();
+  await page.waitForSelector(".menu-dropdown", { timeout: 5000 });
+  await page.waitForFunction(() => {
+    const dropdown = document.querySelector(".menu-dropdown");
+    return Boolean(dropdown && getComputedStyle(dropdown).opacity === "1");
+  });
+  const menuMetrics = await page.evaluate(overflowMetrics);
+  const menu = await page.evaluate(() => {
+    const dropdown = document.querySelector(".menu-dropdown");
+    const location = document.querySelector(".menu-location-label");
+    const units = [...document.querySelectorAll(".unit-seg")].map((button) => button.textContent?.trim());
+    const box = dropdown?.getBoundingClientRect();
+    return {
+      locationLabel: location?.textContent?.trim() ?? "",
+      units,
+      width: box?.width ?? 0,
+      right: box?.right ?? 0,
+      left: box?.left ?? 0,
+    };
+  });
+  await page.screenshot({ path: `${screenshotDir}/tidely-${viewport.name}-menu.png`, fullPage: true });
+
+  if (!menu.locationLabel) {
+    failures.push(`${viewport.name}: menu location control is missing a label`);
+  }
+  if (!menu.units.includes("m") || !menu.units.includes("ft")) {
+    failures.push(`${viewport.name}: menu is missing m/ft measurement controls`);
+  }
+  if (menu.width > viewport.width + 1 || menu.left < 0 || menu.right > viewport.width + 1) {
+    failures.push(`${viewport.name}: menu dropdown overflows the viewport`);
+  }
+  if (menuMetrics.overflowX > 1) {
+    failures.push(`${viewport.name} menu: horizontal overflow ${menuMetrics.overflowX}px`);
+  }
+
+  await page.locator(".menu-location").click();
   await page.waitForSelector("#select-shore-dialog", { timeout: 5000 });
+  await page.waitForSelector(".menu-dropdown", { state: "detached", timeout: 5000 });
   const popupMetrics = await page.evaluate(overflowMetrics);
   const popup = await page.evaluate(() => {
     const dialog = document.querySelector("#select-shore-dialog");
@@ -117,7 +149,6 @@ for (const viewport of viewports) {
       search: Boolean(document.querySelector("#place-search")),
       useLocation: [...document.querySelectorAll("button")].some((button) => button.textContent === "Use my location"),
       close: Boolean(document.querySelector(".modal-close")),
-      recents: Boolean(document.querySelector(".recents, .recent-chips, .location-modal")),
       dialogWidth: dialog?.getBoundingClientRect().width ?? 0,
     };
   });
@@ -137,7 +168,7 @@ for (const viewport of viewports) {
   await page.waitForSelector("#select-shore-dialog", { state: "detached", timeout: 5000 });
 
   console.log(
-    `${viewport.name} ${viewport.width}x${viewport.height}: overflowX=${metrics.overflowX} location="${layout.locationLabel}" station="${metrics.station}"`,
+    `${viewport.name} ${viewport.width}x${viewport.height}: overflowX=${metrics.overflowX} location="${menu.locationLabel}" station="${metrics.station}"`,
   );
   await page.close();
 }

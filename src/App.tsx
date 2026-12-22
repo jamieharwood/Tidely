@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { HeaderMenu } from "./components/HeaderMenu";
 import { LocationPicker } from "./components/LocationPicker";
 import { TideChart } from "./components/TideChart";
 import { TideSchedule } from "./components/TideSchedule";
@@ -15,11 +16,6 @@ import {
 } from "./lib/storage";
 import type { SavedLocation, TidePrediction, UnitSystem } from "./types";
 
-function locationButtonLabel(location: SavedLocation | null): string {
-  const name = location?.name.trim();
-  return name ? name : "Location";
-}
-
 export default function App() {
   const [location, setLocation] = useState<SavedLocation>(() => loadLocation());
   const [recents, setRecents] = useState<SavedLocation[]>(() => loadRecents());
@@ -28,9 +24,19 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const closePicker = useCallback(() => {
     setPickerOpen(false);
+  }, []);
+
+  const setMenuOpenStable = useCallback((open: boolean) => {
+    setMenuOpen(open);
+  }, []);
+
+  const openPicker = useCallback(() => {
+    setMenuOpen(false);
+    setPickerOpen(true);
   }, []);
 
   useEffect(() => {
@@ -87,13 +93,10 @@ export default function App() {
     setRecents(rememberLocation(next));
   }
 
-  function toggleUnits() {
-    const next = units === "metric" ? "imperial" : "metric";
+  function changeUnits(next: UnitSystem) {
     setUnits(next);
     saveUnits(next);
   }
-
-  const shoreLabel = locationButtonLabel(location);
 
   return (
     <div className="app-shell">
@@ -105,22 +108,14 @@ export default function App() {
             <h1>Tidely</h1>
           </div>
         </div>
-        <div className="header-actions">
-          <button
-            type="button"
-            className="location-toggle"
-            onClick={() => setPickerOpen(true)}
-            aria-haspopup="dialog"
-            aria-expanded={pickerOpen}
-            aria-controls="select-shore-dialog"
-            title={shoreLabel}
-          >
-            <span className="location-toggle-label">{shoreLabel}</span>
-          </button>
-          <button type="button" className="units-toggle" onClick={toggleUnits} aria-pressed={units === "imperial"}>
-            {units === "metric" ? "Metres" : "Feet"}
-          </button>
-        </div>
+        <HeaderMenu
+          open={menuOpen}
+          location={location}
+          units={units}
+          onOpenChange={setMenuOpenStable}
+          onOpenLocation={openPicker}
+          onUnitsChange={changeUnits}
+        />
       </header>
 
       <LocationPicker
