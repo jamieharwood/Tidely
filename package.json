@@ -1,0 +1,46 @@
+{
+  "name": "tidely",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ocean tides web app with a 96-hour interactive tide curve",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "concurrently -n server,client -c teal,cyan \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:server": "tsx watch server/index.ts",
+    "dev:client": "vite",
+    "build": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.server.json && vite build && node scripts/build-server.mjs",
+    "start": "node dist/server.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.server.json",
+    "preview": "npm run build && npm start"
+  },
+  "dependencies": {
+    "@fontsource/fraunces": "^5.3.2",
+    "@fontsource/source-sans-3": "^5.3.2",
+    "@neaps/tide-database": "^0.10.20260924",
+    "@neaps/tide-predictor": "^0.11.0",
+    "express": "^5.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tz-lookup": "^6.1.25"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/tz-lookup": "^6.1.2",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}
