@@ -1,3 +1,5 @@
+target/
+frontend/dist/
 node_modules/
 dist/
 coverage/
@@ -5,6 +7,5 @@ coverage/
 .env.*
 *.log
 .DS_Store
-.vite/
 playwright-report/
 test-results/

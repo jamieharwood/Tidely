@@ -4,6 +4,8 @@ Ocean tides web app with an interactive curve covering the last 24 hours and the
 
 Tidely finds the nearest harmonic tide station for any coastal location, predicts water levels locally, and shows the current height, rising or falling trend, and the high/low schedule. No paid API keys are required.
 
+The production stack is a Rust `axum` API with a `Leptos` WebAssembly frontend.
+
 ## Features
 
 - Open the banner menu to choose a shore or switch metres and feet; **Select shore** searches a town, city, beach, harbour, or coordinates, or uses device geolocation
@@ -13,25 +15,23 @@ Tidely finds the nearest harmonic tide station for any coastal location, predict
 - Metric (`m`) and imperial (`ft`) units, switched from the banner menu
 - Times shown in the selected location's timezone
 - Smooth 96-hour tide curve with a live **Now** marker, high/low labels, day dividers, and hover/touch scrubbing
+- Page title and heading use `Tidely @ {location name}`
 
 Predictions are astronomical only and are **not for navigation**.
 
 ## Local development
 
-```bash
-npm ci
-npm test
-npm run dev
-```
-
-The API listens on [http://127.0.0.1:3000](http://127.0.0.1:3000) and the Vite client on [http://127.0.0.1:5173](http://127.0.0.1:5173).
-
-Production:
+Install a current stable Rust toolchain with the `wasm32-unknown-unknown` target, plus [`trunk`](https://trunkrs.dev/).
 
 ```bash
-npm run build
-PORT=3000 npm start
+rustup target add wasm32-unknown-unknown
+cargo install trunk --locked
+cargo test --workspace
+cd frontend && trunk build --release && cd ..
+TIDELY_STATIC_DIR=frontend/dist cargo run -p tidely-server --release
 ```
+
+The app listens on [http://127.0.0.1:3000](http://127.0.0.1:3000).
 
 Health checks: `GET /health` and `GET /api/health`.
 
@@ -53,7 +53,7 @@ http://localhost:3000
 
 ## Data sources
 
-- Tide harmonics and station metadata: `@neaps/tide-database` / `@neaps/tide-predictor`
+- Tide harmonics and station metadata: Neaps tide database
 - Place search: Open-Meteo Geocoding, with Nominatim fallback (cached, identified User-Agent)
 - Timezones: coordinates looked up locally
 
