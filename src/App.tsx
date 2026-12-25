@@ -6,6 +6,7 @@ import { TideSchedule } from "./components/TideSchedule";
 import { TideSummary } from "./components/TideSummary";
 import { fetchTides } from "./lib/api";
 import { formatDistance, timezoneLabel } from "./lib/format";
+import { formatPageTitle } from "./lib/pageTitle";
 import {
   loadLocation,
   loadRecents,
@@ -76,6 +77,13 @@ export default function App() {
     };
   }, [location, units]);
 
+  const locationName = location.name.trim();
+  const pageTitle = formatPageTitle(locationName);
+
+  useEffect(() => {
+    document.title = pageTitle;
+  }, [pageTitle]);
+
   const stationLine = useMemo(() => {
     if (!tides) {
       return null;
@@ -105,7 +113,15 @@ export default function App() {
           <span className="brand-mark" aria-hidden="true" />
           <div className="brand-copy">
             <p className="brand-kicker">Ocean tides</p>
-            <h1>Tidely</h1>
+            <h1 title={pageTitle}>
+              Tidely
+              {locationName ? (
+                <>
+                  {" "}
+                  <span className="brand-location">@ {locationName}</span>
+                </>
+              ) : null}
+            </h1>
           </div>
         </div>
         <HeaderMenu

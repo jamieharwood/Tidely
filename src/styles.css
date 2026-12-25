@@ -84,17 +84,22 @@ input {
   align-items: center;
   gap: 12px;
   min-width: 0;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
 }
 
 .brand-copy {
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .brand-copy h1 {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+}
+
+.brand-location {
+  overflow-wrap: anywhere;
 }
 
 .hamburger-menu {
@@ -729,6 +734,10 @@ h3 {
 @media (max-width: 420px) {
   .app-shell {
     gap: 12px;
+  }
+
+  h1 {
+    font-size: clamp(1.28rem, 6.2vw, 1.55rem);
   }
 
   .summary-grid,

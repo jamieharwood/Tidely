@@ -41,6 +41,7 @@ function overflowMetrics() {
     clientWidth: doc.clientWidth,
     clipped,
     title: document.querySelector("h1")?.textContent,
+    documentTitle: document.title,
     station: document.querySelector(".station-name")?.textContent,
   };
 }
@@ -87,6 +88,12 @@ for (const viewport of viewports) {
   }
   if (layout.standaloneControls) {
     failures.push(`${viewport.name}: standalone location or units controls are still in the banner`);
+  }
+  if (metrics.title !== "Tidely @ Whitstable") {
+    failures.push(`${viewport.name}: expected page title "Tidely @ Whitstable", got "${metrics.title}"`);
+  }
+  if (metrics.documentTitle !== "Tidely @ Whitstable") {
+    failures.push(`${viewport.name}: expected document.title "Tidely @ Whitstable", got "${metrics.documentTitle}"`);
   }
   if (layout.titleClipped) {
     failures.push(`${viewport.name}: Tidely title is truncated`);
