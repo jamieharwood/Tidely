@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -44,7 +46,7 @@ import com.tidely.app.format.formatHeight
 import com.tidely.app.format.formatTime
 import com.tidely.app.format.formatWeekday
 import com.tidely.app.format.isoFromMs
-import com.tidely.app.format.parseTimeMs
+import com.tidely.app.format.parseTimeMsOrNull
 import com.tidely.app.model.ExtremeType
 import com.tidely.app.model.TidePoint
 import com.tidely.app.model.TidePrediction
@@ -95,6 +97,7 @@ fun TideChartPanel(tides: TidePrediction, compact: Boolean) {
                     .padding(top = 10.dp)
                     .fillMaxWidth()
                     .height(chartHeight)
+                    .semantics { contentDescription = "Tide curve chart" }
                     .onSizeChanged { widthPx = max(it.width.toFloat(), 280f) }
                     .pointerInput(tides.timeline, widthPx) {
                         detectTapGestures { offset ->
@@ -119,7 +122,7 @@ fun TideChartPanel(tides: TidePrediction, compact: Boolean) {
                 val layout = buildChartLayout(tides, size.width)
                 val nowX = layout.xFor(layout.now)
                 val activePoint = scrub ?: TidePoint(tides.now.time, tides.now.height)
-                val markerX = layout.xFor(parseTimeMs(activePoint.time))
+                val markerX = layout.xFor(parseTimeMsOrNull(activePoint.time) ?: layout.now)
                 val markerY = layout.yFor(activePoint.height)
                 val plotTop = layout.padTop
                 val plotBottom = size.height - layout.padBottom
@@ -174,7 +177,7 @@ fun TideChartPanel(tides: TidePrediction, compact: Boolean) {
                     val line = Path()
                     val area = Path()
                     tides.timeline.forEachIndexed { index, point ->
-                        val x = layout.xFor(parseTimeMs(point.time))
+                        val x = layout.xFor(parseTimeMsOrNull(point.time) ?: layout.start)
                         val y = layout.yFor(point.height)
                         if (index == 0) {
                             line.moveTo(x, y)
@@ -184,8 +187,8 @@ fun TideChartPanel(tides: TidePrediction, compact: Boolean) {
                             area.lineTo(x, y)
                         }
                     }
-                    val lastX = layout.xFor(parseTimeMs(tides.timeline.last().time))
-                    val firstX = layout.xFor(parseTimeMs(tides.timeline.first().time))
+                    val lastX = layout.xFor(parseTimeMsOrNull(tides.timeline.last().time) ?: layout.end)
+                    val firstX = layout.xFor(parseTimeMsOrNull(tides.timeline.first().time) ?: layout.start)
                     area.lineTo(lastX, plotBottom)
                     area.lineTo(firstX, plotBottom)
                     area.close()

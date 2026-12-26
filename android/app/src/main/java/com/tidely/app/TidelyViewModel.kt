@@ -18,6 +18,7 @@ import com.tidely.app.model.SavedLocation
 import com.tidely.app.model.TidePrediction
 import com.tidely.app.model.UnitSystem
 import com.tidely.app.model.toSaved
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -63,6 +64,15 @@ class TidelyViewModel(
     private var refreshJob: Job? = null
     private var searchRequestId = 0
     private var tideRequestId = 0
+    private val crashGuard = CoroutineExceptionHandler { _, error ->
+        _state.update {
+            it.copy(
+                loading = false,
+                searchBusy = false,
+                error = error.message ?: "Something went wrong while updating tides",
+            )
+        }
+    }
 
     init {
         refreshTides()
@@ -120,7 +130,7 @@ class TidelyViewModel(
             return
         }
         val requestId = ++searchRequestId
-        searchJob = viewModelScope.launch {
+        searchJob = viewModelScope.launch(crashGuard) {
             delay(280)
             _state.update { it.copy(searchBusy = true) }
             try {
@@ -145,7 +155,7 @@ class TidelyViewModel(
     fun submitSearch() {
         val trimmed = _state.value.query.trim()
         if (trimmed.isEmpty()) return
-        viewModelScope.launch {
+        viewModelScope.launch(crashGuard) {
             _state.update { it.copy(searchBusy = true, searchError = null) }
             try {
                 val current = _state.value.results
@@ -167,7 +177,7 @@ class TidelyViewModel(
     }
 
     fun useCoordinates(latitude: Double, longitude: Double) {
-        viewModelScope.launch {
+        viewModelScope.launch(crashGuard) {
             _state.update { it.copy(searchBusy = true, searchError = null) }
             val place = try {
                 withContext(Dispatchers.IO) { repository.reverse(latitude, longitude) }
@@ -203,7 +213,7 @@ class TidelyViewModel(
     fun refreshTides() {
         val snapshot = _state.value
         val requestId = ++tideRequestId
-        viewModelScope.launch {
+        viewModelScope.launch(crashGuard) {
             _state.update { it.copy(loading = it.tides == null, error = null) }
             try {
                 val prediction = withContext(Dispatchers.Default) {
@@ -227,7 +237,7 @@ class TidelyViewModel(
 
     private fun startTicker() {
         refreshJob?.cancel()
-        refreshJob = viewModelScope.launch {
+        refreshJob = viewModelScope.launch(crashGuard) {
             while (isActive) {
                 delay(60_000)
                 refreshTides()

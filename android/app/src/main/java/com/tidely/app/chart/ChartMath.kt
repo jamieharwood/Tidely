@@ -2,7 +2,7 @@ package com.tidely.app.chart
 
 import com.tidely.app.format.isoFromMs
 import com.tidely.app.format.localDateKey
-import com.tidely.app.format.parseTimeMs
+import com.tidely.app.format.parseTimeMsOrNull
 import com.tidely.app.model.TideExtreme
 import com.tidely.app.model.TidePoint
 import com.tidely.app.model.TidePrediction
@@ -11,18 +11,21 @@ fun interpolate(timeline: List<TidePoint>, time: Long): TidePoint {
     if (timeline.isEmpty()) {
         return TidePoint(isoFromMs(time), 0.0)
     }
-    if (time <= parseTimeMs(timeline.first().time)) {
+    val firstTime = parseTimeMsOrNull(timeline.first().time) ?: return timeline.first()
+    if (time <= firstTime) {
         return timeline.first()
     }
     val last = timeline.last()
-    if (time >= parseTimeMs(last.time)) {
+    val lastTime = parseTimeMsOrNull(last.time) ?: return last
+    if (time >= lastTime) {
         return last
     }
     var low = 0
     var high = timeline.lastIndex
     while (low < high - 1) {
         val mid = (low + high) / 2
-        if (parseTimeMs(timeline[mid].time) <= time) {
+        val midTime = parseTimeMsOrNull(timeline[mid].time) ?: break
+        if (midTime <= time) {
             low = mid
         } else {
             high = mid
@@ -30,8 +33,8 @@ fun interpolate(timeline: List<TidePoint>, time: Long): TidePoint {
     }
     val a = timeline[low]
     val b = timeline[high]
-    val at = parseTimeMs(a.time)
-    val bt = parseTimeMs(b.time)
+    val at = parseTimeMsOrNull(a.time) ?: return a
+    val bt = parseTimeMsOrNull(b.time) ?: return b
     val ratio = if (bt == at) 0.0 else (time - at).toDouble() / (bt - at).toDouble()
     return TidePoint(
         time = isoFromMs(time),
@@ -90,9 +93,9 @@ fun buildChartLayout(tides: TidePrediction, width: Float): ChartLayout {
     } else {
         floatArrayOf(36f, 18f, 42f, 52f)
     }
-    val start = parseTimeMs(tides.window.start)
-    val end = parseTimeMs(tides.window.end)
-    val now = parseTimeMs(tides.now.time)
+    val start = parseTimeMsOrNull(tides.window.start) ?: 0L
+    val end = parseTimeMsOrNull(tides.window.end) ?: (start + 1L)
+    val now = parseTimeMsOrNull(tides.now.time) ?: start
     var minH = tides.now.height
     var maxH = tides.now.height
     for (point in tides.timeline) {
@@ -114,7 +117,7 @@ fun buildChartLayout(tides: TidePrediction, width: Float): ChartLayout {
         padRight = pad[1],
         padBottom = pad[2],
         padLeft = pad[3],
-        innerW = width - pad[3] - pad[1],
+        innerW = (width - pad[3] - pad[1]).coerceAtLeast(1f),
         compact = compact,
         midnights = localMidnightTimes(start, end, tides.timezone),
     )
@@ -130,7 +133,7 @@ fun labelExtremes(tides: TidePrediction, layout: ChartLayout): List<LabeledExtre
     val minGap = if (layout.compact) 46f else 62f
     var lastLabelX = Float.NEGATIVE_INFINITY
     return tides.extremes.map { event ->
-        val x = layout.xFor(parseTimeMs(event.time))
+        val x = layout.xFor(parseTimeMsOrNull(event.time) ?: layout.start)
         val showLabel = x - lastLabelX >= minGap
         if (showLabel) lastLabelX = x
         LabeledExtreme(event, x, showLabel)

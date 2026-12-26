@@ -15,7 +15,8 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Tidely"
         android:usesCleartextTraffic="true"
-        android:resizeableActivity="true">
+        android:resizeableActivity="true"
+        android:largeHeap="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"

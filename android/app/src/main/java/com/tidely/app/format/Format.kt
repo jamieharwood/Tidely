@@ -30,6 +30,12 @@ fun trendLabel(trend: TideTrend): String = when (trend) {
 
 fun parseTimeMs(iso: String): Long = Instant.parse(iso).toEpochMilli()
 
+fun parseTimeMsOrNull(iso: String): Long? = try {
+    parseTimeMs(iso)
+} catch (_: Exception) {
+    null
+}
+
 private val ISO_MILLIS: DateTimeFormatter =
     DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC)
 
@@ -42,29 +48,42 @@ private fun zoneId(timeZone: String): ZoneId = try {
 }
 
 fun formatTime(iso: String, timeZone: String): String {
-    val formatter = DateTimeFormatter.ofPattern("HH:mm", Locale.UK)
-    return Instant.parse(iso).atZone(zoneId(timeZone)).format(formatter)
+    return formatOrFallback(iso, timeZone, "HH:mm")
 }
 
 fun formatDayLabel(iso: String, timeZone: String): String {
-    val formatter = DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)
-    return Instant.parse(iso).atZone(zoneId(timeZone)).format(formatter)
+    return formatOrFallback(iso, timeZone, "EEE d MMM")
 }
 
 fun formatWeekday(iso: String, timeZone: String): String {
-    val formatter = DateTimeFormatter.ofPattern("EEE", Locale.UK)
-    return Instant.parse(iso).atZone(zoneId(timeZone)).format(formatter)
+    return formatOrFallback(iso, timeZone, "EEE")
 }
 
 fun localDateKey(iso: String, timeZone: String): String {
-    val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.CANADA)
-    return Instant.parse(iso).atZone(zoneId(timeZone)).format(formatter)
+    return formatOrFallback(iso, timeZone, "yyyy-MM-dd", Locale.CANADA)
 }
 
 fun timezoneLabel(timeZone: String, iso: String): String {
-    val zoned = Instant.parse(iso).atZone(zoneId(timeZone))
-    val shortName = DateTimeFormatter.ofPattern("z", Locale.UK).format(zoned)
-    return "$timeZone ($shortName)"
+    return try {
+        val zoned = Instant.parse(iso).atZone(zoneId(timeZone))
+        val shortName = DateTimeFormatter.ofPattern("z", Locale.UK).format(zoned)
+        "$timeZone ($shortName)"
+    } catch (_: Exception) {
+        timeZone
+    }
+}
+
+private fun formatOrFallback(
+    iso: String,
+    timeZone: String,
+    pattern: String,
+    locale: Locale = Locale.UK,
+): String {
+    return try {
+        Instant.parse(iso).atZone(zoneId(timeZone)).format(DateTimeFormatter.ofPattern(pattern, locale))
+    } catch (_: Exception) {
+        iso
+    }
 }
 
 fun formatDateKey(dateKey: String): String {
