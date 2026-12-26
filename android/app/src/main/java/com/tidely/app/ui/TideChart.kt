@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -38,8 +39,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tidely.app.chart.buildChartLayout
+import com.tidely.app.chart.defaultLabelMetrics
 import com.tidely.app.chart.interpolate
-import com.tidely.app.chart.labelExtremes
+import com.tidely.app.chart.placeExtremeLabels
 import com.tidely.app.chart.scrubTimeForX
 import com.tidely.app.format.formatDayLabel
 import com.tidely.app.format.formatHeight
@@ -65,6 +67,8 @@ fun TideChartPanel(tides: TidePrediction, compact: Boolean) {
     var widthPx by remember { mutableFloatStateOf(320f) }
     var scrub by remember(tides.now.time, tides.station.id) { mutableStateOf<TidePoint?>(null) }
     val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current.density
+    val widthDp = widthPx / density.coerceAtLeast(0.5f)
     val active = scrub ?: TidePoint(tides.now.time, tides.now.height)
     val readout =
         "${formatDayLabel(active.time, tides.timezone)} · ${formatTime(active.time, tides.timezone)} · ${formatHeight(active.height, tides.units)}"
@@ -91,7 +95,7 @@ fun TideChartPanel(tides: TidePrediction, compact: Boolean) {
                 }
             }
 
-            val chartHeight = if (widthPx < 520f) 280.dp else 360.dp
+            val chartHeight = if (widthDp < 520f) 280.dp else 360.dp
             Canvas(
                 modifier = Modifier
                     .padding(top = 10.dp)
@@ -99,33 +103,34 @@ fun TideChartPanel(tides: TidePrediction, compact: Boolean) {
                     .height(chartHeight)
                     .semantics { contentDescription = "Tide curve chart" }
                     .onSizeChanged { widthPx = max(it.width.toFloat(), 280f) }
-                    .pointerInput(tides.timeline, widthPx) {
+                    .pointerInput(tides.timeline, widthPx, density) {
                         detectTapGestures { offset ->
-                            val layout = buildChartLayout(tides, size.width.toFloat())
+                            val layout = buildChartLayout(tides, size.width.toFloat(), size.height.toFloat(), density)
                             scrub = interpolate(tides.timeline, scrubTimeForX(layout, offset.x))
                         }
                     }
-                    .pointerInput(tides.timeline, widthPx) {
+                    .pointerInput(tides.timeline, widthPx, density) {
                         detectDragGestures(
                             onDragStart = { offset ->
-                                val layout = buildChartLayout(tides, size.width.toFloat())
+                                val layout = buildChartLayout(tides, size.width.toFloat(), size.height.toFloat(), density)
                                 scrub = interpolate(tides.timeline, scrubTimeForX(layout, offset.x))
                             },
                             onDrag = { change, _ ->
                                 change.consume()
-                                val layout = buildChartLayout(tides, size.width.toFloat())
+                                val layout = buildChartLayout(tides, size.width.toFloat(), size.height.toFloat(), density)
                                 scrub = interpolate(tides.timeline, scrubTimeForX(layout, change.position.x))
                             },
                         )
                     },
             ) {
-                val layout = buildChartLayout(tides, size.width)
+                val layout = buildChartLayout(tides, size.width, size.height, density)
+                val metrics = defaultLabelMetrics(density, layout.compact)
                 val nowX = layout.xFor(layout.now)
                 val activePoint = scrub ?: TidePoint(tides.now.time, tides.now.height)
                 val markerX = layout.xFor(parseTimeMsOrNull(activePoint.time) ?: layout.now)
                 val markerY = layout.yFor(activePoint.height)
-                val plotTop = layout.padTop
-                val plotBottom = size.height - layout.padBottom
+                val plotTop = layout.plotTop
+                val plotBottom = layout.plotBottom
 
                 drawRect(
                     color = Color.Black.copy(alpha = 0.28f),
@@ -146,14 +151,20 @@ fun TideChartPanel(tides: TidePrediction, compact: Boolean) {
                         color = TidelyMuted.copy(alpha = 0.18f),
                         start = Offset(layout.padLeft, y),
                         end = Offset(size.width - layout.padRight, y),
-                        strokeWidth = 1f,
+                        strokeWidth = layout.dp(1f),
                     )
                     val label = "%.${digits}f".format(Locale.US, tick)
                     val measured = textMeasurer.measure(
                         label,
                         TextStyle(color = TidelyMuted, fontSize = 11.sp, fontFamily = SourceSans),
                     )
-                    drawText(measured, topLeft = Offset(layout.padLeft - 6f - measured.size.width, y - measured.size.height / 2f))
+                    drawText(
+                        measured,
+                        topLeft = Offset(
+                            layout.padLeft - layout.dp(6f) - measured.size.width,
+                            y - measured.size.height / 2f,
+                        ),
+                    )
                 }
 
                 layout.midnights.forEach { mark ->
@@ -162,15 +173,19 @@ fun TideChartPanel(tides: TidePrediction, compact: Boolean) {
                         color = TidelyText.copy(alpha = 0.16f),
                         start = Offset(x, plotTop),
                         end = Offset(x, plotBottom),
-                        strokeWidth = 1.2f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 10f)),
+                        strokeWidth = layout.dp(1.2f),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(layout.dp(3f), layout.dp(5f))),
                     )
                     val day = formatWeekday(isoFromMs(mark), tides.timezone)
                     val measured = textMeasurer.measure(
                         day,
                         TextStyle(color = TidelyText, fontSize = 11.sp, fontFamily = SourceSans, fontWeight = FontWeight.SemiBold),
                     )
-                    drawText(measured, topLeft = Offset((x + 4f).coerceAtMost(size.width - 28f), plotTop - measured.size.height - 4f))
+                    val dayTop = ((layout.dayBandBottom - measured.size.height) / 2f).coerceAtLeast(0f)
+                    drawText(
+                        measured,
+                        topLeft = Offset((x + layout.dp(4f)).coerceAtMost(size.width - measured.size.width), dayTop),
+                    )
                 }
 
                 if (tides.timeline.isNotEmpty()) {
@@ -203,25 +218,19 @@ fun TideChartPanel(tides: TidePrediction, compact: Boolean) {
                     drawPath(
                         path = line,
                         color = TidelyAccent,
-                        style = Stroke(width = 2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                        style = Stroke(width = layout.dp(2.6f), cap = StrokeCap.Round, join = StrokeJoin.Round),
                     )
                 }
 
-                labelExtremes(tides, layout).forEach { item ->
+                placeExtremeLabels(tides, layout, metrics).forEach { item ->
                     val high = item.event.kind == ExtremeType.High
-                    val y = layout.yFor(item.event.height)
                     val color = if (high) TidelyHigh else TidelyLow
-                    drawCircle(color = color, radius = 3.5f, center = Offset(item.x, y))
+                    drawCircle(color = color, radius = layout.dp(3.5f), center = Offset(item.x, item.peakY))
                     if (item.showLabel) {
-                        val labelY = if (high) {
-                            maxOf(layout.padTop + 11f, y - 14f)
-                        } else {
-                            minOf(plotBottom - 6f, y + 16f)
-                        }
                         val label = "${if (high) "H" else "L"} ${formatTime(item.event.time, tides.timezone)}"
                         val align = when {
-                            item.x < 28f -> TextAlign.Left
-                            item.x > size.width - 28f -> TextAlign.Right
+                            item.x < layout.dp(28f) -> TextAlign.Left
+                            item.x > size.width - layout.dp(28f) -> TextAlign.Right
                             else -> TextAlign.Center
                         }
                         val measured = textMeasurer.measure(
@@ -233,20 +242,20 @@ fun TideChartPanel(tides: TidePrediction, compact: Boolean) {
                             TextAlign.Right -> item.x - measured.size.width
                             else -> item.x - measured.size.width / 2f
                         }
-                        drawText(measured, topLeft = Offset(textX, labelY - measured.size.height))
-                        if (!layout.compact) {
+                        drawText(measured, topLeft = Offset(textX, item.timeTop))
+                        val heightTop = item.heightTop
+                        if (heightTop != null) {
                             val heightLabel = formatHeight(item.event.height, tides.units)
                             val heightMeasured = textMeasurer.measure(
                                 heightLabel,
                                 TextStyle(color = color, fontSize = 10.sp, fontFamily = SourceSans),
                             )
-                            val heightY = if (high) labelY - 12f - heightMeasured.size.height else labelY + 2f
                             val heightX = when (align) {
                                 TextAlign.Left -> item.x
                                 TextAlign.Right -> item.x - heightMeasured.size.width
                                 else -> item.x - heightMeasured.size.width / 2f
                             }
-                            drawText(heightMeasured, topLeft = Offset(heightX, heightY))
+                            drawText(heightMeasured, topLeft = Offset(heightX, heightTop))
                         }
                     }
                 }
@@ -255,19 +264,26 @@ fun TideChartPanel(tides: TidePrediction, compact: Boolean) {
                     color = TidelyNow,
                     start = Offset(nowX, plotTop),
                     end = Offset(nowX, plotBottom),
-                    strokeWidth = 1.8f,
+                    strokeWidth = layout.dp(1.8f),
                 )
                 val nowLabel = textMeasurer.measure(
                     "Now",
                     TextStyle(color = TidelyText, fontSize = 11.sp, fontFamily = SourceSans, fontWeight = FontWeight.SemiBold),
                 )
-                drawText(nowLabel, topLeft = Offset(nowX - nowLabel.size.width / 2f, size.height - nowLabel.size.height - 2f))
-                drawCircle(color = TidelyNow, radius = 7f, center = Offset(layout.xFor(layout.now), layout.yFor(tides.now.height)))
+                drawText(
+                    nowLabel,
+                    topLeft = Offset(nowX - nowLabel.size.width / 2f, size.height - nowLabel.size.height - layout.dp(2f)),
+                )
+                drawCircle(
+                    color = TidelyNow,
+                    radius = layout.dp(7f),
+                    center = Offset(layout.xFor(layout.now), layout.yFor(tides.now.height)),
+                )
                 drawCircle(
                     color = TidelyHigh,
-                    radius = 7f,
+                    radius = layout.dp(7f),
                     center = Offset(layout.xFor(layout.now), layout.yFor(tides.now.height)),
-                    style = Stroke(width = 2f),
+                    style = Stroke(width = layout.dp(2f)),
                 )
 
                 if (scrub != null) {
@@ -275,10 +291,10 @@ fun TideChartPanel(tides: TidePrediction, compact: Boolean) {
                         color = Color.White.copy(alpha = 0.45f),
                         start = Offset(markerX, plotTop),
                         end = Offset(markerX, plotBottom),
-                        strokeWidth = 1.4f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 8f)),
+                        strokeWidth = layout.dp(1.4f),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(layout.dp(2f), layout.dp(4f))),
                     )
-                    drawCircle(color = Color.White, radius = 5f, center = Offset(markerX, markerY))
+                    drawCircle(color = Color.White, radius = layout.dp(5f), center = Offset(markerX, markerY))
                 }
             }
 

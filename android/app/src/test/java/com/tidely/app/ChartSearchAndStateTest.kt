@@ -42,7 +42,7 @@ class ChartSearchAndStateTest {
     @Test
     fun chartScrubMapsXToWindow() {
         val tides = TestData.engine.predictTides(51.3606, 1.0257, UnitSystem.Metric, now)
-        val layout = buildChartLayout(tides, 360f)
+        val layout = buildChartLayout(tides, 360f, 280f, 1f)
         val start = scrubTimeForX(layout, layout.padLeft)
         val end = scrubTimeForX(layout, layout.width - layout.padRight)
         assertEquals(layout.start, start)
