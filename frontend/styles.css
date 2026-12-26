@@ -626,17 +626,19 @@ h3 {
 
 .schedule-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
 .schedule-day {
   padding: 12px;
   box-shadow: none;
+  min-width: 0;
 }
 
 .schedule-day h4 {
   margin-bottom: 8px;
+  white-space: nowrap;
 }
 
 .schedule-day ul {
@@ -648,11 +650,29 @@ h3 {
 }
 
 .schedule-day li {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 8px;
+  display: flex;
   align-items: center;
+  gap: 8px;
+  min-width: 0;
   font-variant-numeric: tabular-nums;
+}
+
+.schedule-day .pill {
+  flex: 0 0 auto;
+}
+
+.tide-time,
+.tide-height {
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.tide-time {
+  flex: 1 1 auto;
+}
+
+.tide-height {
+  margin-left: auto;
 }
 
 .pill {
@@ -702,9 +722,14 @@ h3 {
   border: 0;
 }
 
-@media (max-width: 900px) {
-  .summary-grid,
+@media (min-width: 1100px) {
   .schedule-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -745,6 +770,10 @@ h3 {
   .summary-grid,
   .schedule-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .schedule-day h4 {
+    white-space: normal;
   }
 
   .summary-card,

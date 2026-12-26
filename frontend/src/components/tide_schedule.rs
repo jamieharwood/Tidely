@@ -51,8 +51,8 @@ pub fn TideSchedule(tides: TidePrediction) -> impl IntoView {
                                                     <span class=if high { "pill pill-high" } else { "pill pill-low" }>
                                                         {if high { "High" } else { "Low" }}
                                                     </span>
-                                                    <span>{format_time(&event.time, &zone)}</span>
-                                                    <strong>{format_height(event.height, &units)}</strong>
+                                                    <span class="tide-time">{format_time(&event.time, &zone)}</span>
+                                                    <strong class="tide-height">{format_height(event.height, &units)}</strong>
                                                 </li>
                                             }
                                         }).collect_view()}
