@@ -1,6 +1,8 @@
 package com.tidely.app.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,7 +21,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -63,23 +73,38 @@ import java.util.Locale
 import kotlin.math.max
 
 @Composable
-fun TideChartPanel(tides: TidePrediction, compact: Boolean) {
+fun TideChartPanel(
+    tides: TidePrediction,
+    compact: Boolean,
+    chartHeight: Dp? = null,
+    television: Boolean = false,
+) {
     var widthPx by remember { mutableFloatStateOf(320f) }
     var scrub by remember(tides.now.time, tides.station.id) { mutableStateOf<TidePoint?>(null) }
+    var focused by remember { mutableStateOf(false) }
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current.density
     val widthDp = widthPx / density.coerceAtLeast(0.5f)
     val active = scrub ?: TidePoint(tides.now.time, tides.now.height)
     val readout =
         "${formatDayLabel(active.time, tides.timezone)} · ${formatTime(active.time, tides.timezone)} · ${formatHeight(active.height, tides.units)}"
+    val titleSize = if (television) 28 else 20
+    val readoutSize = if (television) 22.sp else 14.sp
+    val hintSize = if (television) 18.sp else 13.sp
+
+    fun scrubBy(deltaMs: Long) {
+        val current = parseTimeMsOrNull((scrub ?: TidePoint(tides.now.time, tides.now.height)).time)
+            ?: return
+        scrub = interpolate(tides.timeline, current + deltaMs)
+    }
 
     TidelyCard(radius = if (compact) 14.dp else 18.dp) {
-        Column(Modifier.padding(if (compact) 12.dp else 16.dp)) {
+        Column(Modifier.padding(if (compact) 12.dp else if (television) 20.dp else 16.dp)) {
             if (compact) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Eyebrow("Last 24 hours to next 3 days")
-                    Heading("Tide curve")
-                    Text(readout, color = TidelyNow, fontFamily = SourceSans, fontSize = 14.sp)
+                    Heading("Tide curve", size = titleSize)
+                    Text(readout, color = TidelyNow, fontFamily = SourceSans, fontSize = readoutSize)
                 }
             } else {
                 Row(
@@ -89,39 +114,65 @@ fun TideChartPanel(tides: TidePrediction, compact: Boolean) {
                 ) {
                     Column {
                         Eyebrow("Last 24 hours to next 3 days")
-                        Heading("Tide curve")
+                        Heading("Tide curve", size = titleSize)
                     }
-                    Text(readout, color = TidelyNow, fontFamily = SourceSans, fontSize = 14.sp)
+                    Text(readout, color = TidelyNow, fontFamily = SourceSans, fontSize = readoutSize)
                 }
             }
 
-            val chartHeight = if (widthDp < 520f) 280.dp else 360.dp
-            Canvas(
-                modifier = Modifier
-                    .padding(top = 10.dp)
-                    .fillMaxWidth()
-                    .height(chartHeight)
-                    .semantics { contentDescription = "Tide curve chart" }
-                    .onSizeChanged { widthPx = max(it.width.toFloat(), 280f) }
-                    .pointerInput(tides.timeline, widthPx, density) {
-                        detectTapGestures { offset ->
+            val resolvedHeight = chartHeight ?: if (widthDp < 520f) 280.dp else 360.dp
+            val chartModifier = Modifier
+                .padding(top = 10.dp)
+                .fillMaxWidth()
+                .height(resolvedHeight)
+                .semantics { contentDescription = "Tide curve chart" }
+                .onSizeChanged { widthPx = max(it.width.toFloat(), 280f) }
+                .pointerInput(tides.timeline, widthPx, density) {
+                    detectTapGestures { offset ->
+                        val layout = buildChartLayout(tides, size.width.toFloat(), size.height.toFloat(), density)
+                        scrub = interpolate(tides.timeline, scrubTimeForX(layout, offset.x))
+                    }
+                }
+                .pointerInput(tides.timeline, widthPx, density) {
+                    detectDragGestures(
+                        onDragStart = { offset ->
                             val layout = buildChartLayout(tides, size.width.toFloat(), size.height.toFloat(), density)
                             scrub = interpolate(tides.timeline, scrubTimeForX(layout, offset.x))
-                        }
-                    }
-                    .pointerInput(tides.timeline, widthPx, density) {
-                        detectDragGestures(
-                            onDragStart = { offset ->
-                                val layout = buildChartLayout(tides, size.width.toFloat(), size.height.toFloat(), density)
-                                scrub = interpolate(tides.timeline, scrubTimeForX(layout, offset.x))
-                            },
-                            onDrag = { change, _ ->
-                                change.consume()
-                                val layout = buildChartLayout(tides, size.width.toFloat(), size.height.toFloat(), density)
-                                scrub = interpolate(tides.timeline, scrubTimeForX(layout, change.position.x))
-                            },
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            val layout = buildChartLayout(tides, size.width.toFloat(), size.height.toFloat(), density)
+                            scrub = interpolate(tides.timeline, scrubTimeForX(layout, change.position.x))
+                        },
+                    )
+                }
+            Canvas(
+                modifier = if (television) {
+                    chartModifier
+                        .onFocusChanged { focused = it.isFocused }
+                        .focusable()
+                        .border(
+                            width = if (focused) 3.dp else 0.dp,
+                            color = TidelyAccent,
+                            shape = RoundedCornerShape(12.dp),
                         )
-                    },
+                        .onKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                            when (event.key) {
+                                Key.DirectionLeft -> {
+                                    scrubBy(-30L * 60L * 1000L)
+                                    true
+                                }
+                                Key.DirectionRight -> {
+                                    scrubBy(30L * 60L * 1000L)
+                                    true
+                                }
+                                else -> false
+                            }
+                        }
+                } else {
+                    chartModifier
+                },
             ) {
                 val layout = buildChartLayout(tides, size.width, size.height, density)
                 val metrics = defaultLabelMetrics(density, layout.compact)
@@ -299,10 +350,14 @@ fun TideChartPanel(tides: TidePrediction, compact: Boolean) {
             }
 
             Text(
-                text = "Drag or tap along the curve to read the exact height and time.",
+                text = if (television) {
+                    "Left and right on the curve to read the exact height and time."
+                } else {
+                    "Drag or tap along the curve to read the exact height and time."
+                },
                 color = TidelyMuted,
                 fontFamily = SourceSans,
-                fontSize = 13.sp,
+                fontSize = hintSize,
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
