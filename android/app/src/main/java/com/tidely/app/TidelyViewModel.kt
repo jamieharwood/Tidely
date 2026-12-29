@@ -49,6 +49,7 @@ data class TidelyUiState(
 class TidelyViewModel(
     private val store: KeyValueStore,
     private val repository: TideRepository,
+    private val onStationContextChanged: () -> Unit = {},
 ) : ViewModel() {
     private val _state = MutableStateFlow(
         TidelyUiState(
@@ -96,12 +97,14 @@ class TidelyViewModel(
         saveUnits(store, units)
         _state.update { it.copy(units = units) }
         refreshTides()
+        onStationContextChanged()
     }
 
     fun setBackendUrl(url: String) {
         saveBackendUrl(store, url)
         _state.update { it.copy(backendUrl = url.trim().trimEnd('/')) }
         refreshTides()
+        onStationContextChanged()
     }
 
     fun selectLocation(location: SavedLocation) {
@@ -119,6 +122,7 @@ class TidelyViewModel(
             )
         }
         refreshTides()
+        onStationContextChanged()
     }
 
     fun onQueryChange(query: String) {
@@ -246,11 +250,15 @@ class TidelyViewModel(
     }
 
     companion object {
-        fun factory(store: KeyValueStore, repository: TideRepository): ViewModelProvider.Factory {
+        fun factory(
+            store: KeyValueStore,
+            repository: TideRepository,
+            onStationContextChanged: () -> Unit = {},
+        ): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return TidelyViewModel(store, repository) as T
+                    return TidelyViewModel(store, repository, onStationContextChanged) as T
                 }
             }
         }
