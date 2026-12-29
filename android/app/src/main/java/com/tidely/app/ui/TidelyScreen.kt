@@ -1,10 +1,7 @@
 package com.tidely.app.ui
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.pm.PackageManager
-import android.location.LocationManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -58,10 +55,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.core.content.ContextCompat
+import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tidely.app.TidelyViewModel
+import com.tidely.app.hasLocationPermission
+import com.tidely.app.requestCurrentLocation
 import com.tidely.app.chart.scheduleDays
 import com.tidely.app.format.formatDayLabel
 import com.tidely.app.format.formatDistance
@@ -246,6 +244,7 @@ private fun HeaderBar(
                         .clip(RoundedCornerShape(12.dp))
                         .border(1.dp, TidelyLine, RoundedCornerShape(12.dp))
                         .background(TidelyBgElev2)
+                        .semantics { contentDescription = "Select shore" }
                         .clickable(onClick = onOpenLocation)
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                 ) {
@@ -531,7 +530,14 @@ private fun LocationPickerDialog(
         }
     }
 
-    Dialog(onDismissRequest = onClose) {
+    BackHandler(onBack = onClose)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(TidelyBg.copy(alpha = 0.92f))
+            .padding(if (compact) 12.dp else 24.dp),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         TidelyCard(radius = if (compact) 14.dp else 18.dp) {
             Column(
                 Modifier
@@ -652,33 +658,23 @@ private fun requestLocation(
     onUseLocation: (Double, Double) -> Unit,
     onError: (String) -> Unit,
 ) {
-    val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-    val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-    if (fine || coarse) {
+    if (hasLocationPermission(context)) {
         readLocation(context, onUseLocation, onError)
     } else {
         launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
 }
 
-@SuppressLint("MissingPermission")
 private fun readLocation(
     context: android.content.Context,
     onUseLocation: (Double, Double) -> Unit,
     onError: (String) -> Unit,
 ) {
-    val manager = context.getSystemService(LocationManager::class.java)
-    val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
-    val location = providers.firstNotNullOfOrNull { provider ->
-        try {
-            manager.getLastKnownLocation(provider)
-        } catch (_: Exception) {
-            null
+    requestCurrentLocation(context) { location ->
+        if (location != null) {
+            onUseLocation(location.latitude, location.longitude)
+        } else {
+            onError("Unable to read your location")
         }
-    }
-    if (location != null) {
-        onUseLocation(location.latitude, location.longitude)
-    } else {
-        onError("Unable to read your location")
     }
 }

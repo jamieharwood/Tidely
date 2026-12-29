@@ -14,3 +14,7 @@ android/build/
 android/app/build/
 android/local.properties
 android/.idea/
+android/keystore.properties
+android/*.jks
+android/*.p12
+!android/keystore/tidely-debug.jks

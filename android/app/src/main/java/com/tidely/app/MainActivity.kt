@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tidely.app.ui.TidelyScreen
+import com.tidely.app.ui.TidelyTvScreen
 import com.tidely.app.ui.theme.SourceSans
 import com.tidely.app.widget.TideWidgetScheduler
 import com.tidely.app.ui.theme.TidelyBg
@@ -32,6 +33,7 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
+        val television = isTelevisionDevice(this)
         val app = application as TidelyApplication
         setContent {
             TidelyTheme {
@@ -75,7 +77,11 @@ class MainActivity : ComponentActivity() {
                                 TideWidgetScheduler.refreshNow(app)
                             },
                         )
-                        TidelyScreen(viewModel)
+                        if (television) {
+                            TidelyTvScreen(viewModel)
+                        } else {
+                            TidelyScreen(viewModel)
+                        }
                     }
                 }
             }

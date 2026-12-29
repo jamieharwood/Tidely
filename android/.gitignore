@@ -10,3 +10,7 @@ captures/
 *.apk
 *.ap_
 *.aab
+keystore.properties
+*.jks
+*.p12
+!keystore/tidely-debug.jks
