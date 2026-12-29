@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tidely.app.ui.TidelyScreen
 import com.tidely.app.ui.theme.SourceSans
+import com.tidely.app.widget.TideWidgetScheduler
 import com.tidely.app.ui.theme.TidelyBg
 import com.tidely.app.ui.theme.TidelyDanger
 import com.tidely.app.ui.theme.TidelyText
@@ -70,7 +71,9 @@ class MainActivity : ComponentActivity() {
                     else -> {
                         val ready = runtime!!
                         val viewModel: TidelyViewModel = viewModel(
-                            factory = TidelyViewModel.factory(ready.store, ready.repository),
+                            factory = TidelyViewModel.factory(ready.store, ready.repository) {
+                                TideWidgetScheduler.refreshNow(app)
+                            },
                         )
                         TidelyScreen(viewModel)
                     }
