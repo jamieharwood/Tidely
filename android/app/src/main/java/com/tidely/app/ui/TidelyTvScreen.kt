@@ -23,17 +23,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -140,6 +144,11 @@ private fun TvHome(
     onUnits: (UnitSystem) -> Unit,
 ) {
     val shoreFocus = remember { FocusRequester() }
+    val unitsFocus = remember { FocusRequester() }
+    val nowFocus = remember { FocusRequester() }
+    val curveFocus = remember { FocusRequester() }
+    val scheduleFocus = remember { FocusRequester() }
+    val footerFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         shoreFocus.requestFocus()
     }
@@ -176,13 +185,24 @@ private fun TvHome(
             TvActionButton(
                 label = "Change shore",
                 onClick = onOpenShore,
-                modifier = Modifier.focusRequester(shoreFocus),
+                modifier = Modifier
+                    .focusRequester(shoreFocus)
+                    .focusProperties {
+                        right = unitsFocus
+                        down = if (tides != null) nowFocus else FocusRequester.Default
+                    },
             )
             TvActionButton(
                 label = if (units == UnitSystem.Metric) "Metres" else "Feet",
                 onClick = {
                     onUnits(if (units == UnitSystem.Metric) UnitSystem.Imperial else UnitSystem.Metric)
                 },
+                modifier = Modifier
+                    .focusRequester(unitsFocus)
+                    .focusProperties {
+                        left = shoreFocus
+                        down = if (tides != null) nowFocus else FocusRequester.Default
+                    },
             )
         }
 
@@ -192,32 +212,46 @@ private fun TvHome(
         error?.let { TvBanner(it, error = true) }
 
         tides?.let { prediction ->
-            TvNowStrip(prediction)
+            TvNowStrip(
+                tides = prediction,
+                firstFocus = nowFocus,
+                upFocus = shoreFocus,
+                downFocus = curveFocus,
+            )
             TideChartPanel(
                 tides = prediction,
                 compact = false,
                 chartHeight = 220.dp,
                 television = true,
+                televisionFocusRequester = curveFocus,
+                televisionUp = nowFocus,
+                televisionDown = scheduleFocus,
             )
-            TvSchedule(prediction)
-            Text(
-                text = prediction.disclaimer,
-                color = TidelyMuted,
-                fontFamily = SourceSans,
-                fontSize = 16.sp,
+            TvSchedule(
+                tides = prediction,
+                firstFocus = scheduleFocus,
+                upFocus = curveFocus,
+                downFocus = footerFocus,
             )
-            Text(
-                text = prediction.station.attribution,
-                color = TidelyMuted,
-                fontFamily = SourceSans,
-                fontSize = 16.sp,
+            TvFooter(
+                disclaimer = prediction.disclaimer,
+                attribution = prediction.station.attribution,
+                focusRequester = footerFocus,
+                upFocus = scheduleFocus,
             )
         }
     }
 }
 
 @Composable
-private fun TvNowStrip(tides: TidePrediction) {
+private fun TvNowStrip(
+    tides: TidePrediction,
+    firstFocus: FocusRequester,
+    upFocus: FocusRequester,
+    downFocus: FocusRequester,
+) {
+    val highFocus = remember { FocusRequester() }
+    val lowFocus = remember { FocusRequester() }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -227,7 +261,14 @@ private fun TvNowStrip(tides: TidePrediction) {
             value = formatHeight(tides.now.height, tides.units),
             detail = "${if (tides.now.trend == TideTrend.Rising) "▲" else "▼"} ${trendLabel(tides.now.trend)}",
             detailColor = if (tides.now.trend == TideTrend.Rising) TidelyAccent else TidelyLow,
-            modifier = Modifier.weight(1.2f),
+            modifier = Modifier
+                .weight(1.2f)
+                .focusRequester(firstFocus)
+                .focusProperties {
+                    right = highFocus
+                    up = upFocus
+                    down = downFocus
+                },
         )
         TvStatCard(
             eyebrow = "Next high",
@@ -235,7 +276,15 @@ private fun TvNowStrip(tides: TidePrediction) {
             detail = tides.nextHigh?.let { "${formatHeight(it.height, tides.units)} · ${formatDayLabel(it.time, tides.timezone)}" }
                 ?: "No high tide in the next 3 days",
             detailColor = TidelyHigh,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .focusRequester(highFocus)
+                .focusProperties {
+                    left = firstFocus
+                    right = lowFocus
+                    up = upFocus
+                    down = downFocus
+                },
         )
         TvStatCard(
             eyebrow = "Next low",
@@ -243,7 +292,14 @@ private fun TvNowStrip(tides: TidePrediction) {
             detail = tides.nextLow?.let { "${formatHeight(it.height, tides.units)} · ${formatDayLabel(it.time, tides.timezone)}" }
                 ?: "No low tide in the next 3 days",
             detailColor = TidelyLow,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .focusRequester(lowFocus)
+                .focusProperties {
+                    left = highFocus
+                    up = upFocus
+                    down = downFocus
+                },
         )
     }
 }
@@ -256,7 +312,16 @@ private fun TvStatCard(
     detailColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    TidelyCard(modifier = modifier, radius = 18.dp) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(18.dp)
+    TidelyCard(
+        modifier = modifier
+            .onFocusChanged { focused = it.isFocused }
+            .border(if (focused) 3.dp else 0.dp, if (focused) TidelyAccent else Color.Transparent, shape)
+            .focusable()
+            .semantics { contentDescription = eyebrow },
+        radius = 18.dp,
+    ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = eyebrow.uppercase(),
@@ -285,8 +350,17 @@ private fun TvStatCard(
 }
 
 @Composable
-private fun TvSchedule(tides: TidePrediction) {
+private fun TvSchedule(
+    tides: TidePrediction,
+    firstFocus: FocusRequester,
+    upFocus: FocusRequester,
+    downFocus: FocusRequester,
+) {
     val days = scheduleDays(tides)
+    val widthDp = LocalConfiguration.current.screenWidthDp
+    val columns = if (widthDp >= 900) 4 else scheduleColumnCount(widthDp)
+    val dayFocus = remember(days.size) { List(days.size) { FocusRequester() } }
+    fun dayRequester(index: Int): FocusRequester = if (index == 0) firstFocus else dayFocus[index]
     TidelyCard(radius = 18.dp) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(
@@ -304,55 +378,140 @@ private fun TvSchedule(tides: TidePrediction) {
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 28.sp,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                days.forEach { day ->
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .border(1.dp, TidelyLine, RoundedCornerShape(16.dp))
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(day.label, color = TidelyText, fontFamily = Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
-                        if (day.events.isEmpty()) {
-                            Text("No extrema in range", color = TidelyMuted, fontFamily = SourceSans, fontSize = 18.sp)
-                        } else {
-                            day.events.forEach { event ->
-                                val high = event.kind == ExtremeType.High
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = if (high) "HIGH" else "LOW",
-                                        color = if (high) TidelyHigh else TidelyLow,
-                                        fontFamily = SourceSans,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                    )
-                                    Text(
-                                        text = formatTime(event.time, tides.timezone),
-                                        color = TidelyText,
-                                        fontFamily = SourceSans,
-                                        fontSize = 20.sp,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Text(
-                                        text = formatHeight(event.height, tides.units),
-                                        color = TidelyText,
-                                        fontFamily = SourceSans,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 20.sp,
-                                    )
+            days.chunked(columns).forEachIndexed { rowIndex, rowDays ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    rowDays.forEachIndexed { columnIndex, day ->
+                        val index = rowIndex * columns + columnIndex
+                        val requester = dayRequester(index)
+                        var focused by remember { mutableStateOf(false) }
+                        val shape = RoundedCornerShape(16.dp)
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(shape)
+                                .border(
+                                    if (focused) 3.dp else 1.dp,
+                                    if (focused) TidelyAccent else TidelyLine,
+                                    shape,
+                                )
+                                .focusRequester(requester)
+                                .focusProperties {
+                                    up = if (rowIndex == 0) {
+                                        upFocus
+                                    } else {
+                                        dayRequester((rowIndex - 1) * columns + columnIndex)
+                                    }
+                                    down = if (rowIndex == days.chunked(columns).lastIndex) {
+                                        downFocus
+                                    } else {
+                                        val below = (rowIndex + 1) * columns + columnIndex
+                                        if (below <= days.lastIndex) dayRequester(below) else downFocus
+                                    }
+                                    if (columnIndex > 0) {
+                                        left = dayRequester(index - 1)
+                                    }
+                                    if (columnIndex < rowDays.lastIndex) {
+                                        right = dayRequester(index + 1)
+                                    }
+                                }
+                                .onFocusChanged { focused = it.isFocused }
+                                .focusable()
+                                .semantics { contentDescription = "High and low tides ${day.label}" }
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                day.label,
+                                color = TidelyText,
+                                fontFamily = Fraunces,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 22.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (day.events.isEmpty()) {
+                                Text("No extrema in range", color = TidelyMuted, fontFamily = SourceSans, fontSize = 18.sp)
+                            } else {
+                                day.events.forEach { event ->
+                                    val high = event.kind == ExtremeType.High
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = if (high) "HIGH" else "LOW",
+                                            color = if (high) TidelyHigh else TidelyLow,
+                                            fontFamily = SourceSans,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                        Text(
+                                            text = formatTime(event.time, tides.timezone),
+                                            color = TidelyText,
+                                            fontFamily = SourceSans,
+                                            fontSize = 20.sp,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Text(
+                                            text = formatHeight(event.height, tides.units),
+                                            color = TidelyText,
+                                            fontFamily = SourceSans,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 20.sp,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
+                    repeat(columns - rowDays.size) { Box(Modifier.weight(1f)) }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TvFooter(
+    disclaimer: String,
+    attribution: String,
+    focusRequester: FocusRequester,
+    upFocus: FocusRequester,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .border(if (focused) 3.dp else 0.dp, if (focused) TidelyAccent else Color.Transparent, shape)
+            .focusRequester(focusRequester)
+            .focusProperties { up = upFocus }
+            .onFocusChanged { focused = it.isFocused }
+            .focusable()
+            .semantics { contentDescription = "Tide disclaimer" }
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = disclaimer,
+            color = TidelyMuted,
+            fontFamily = SourceSans,
+            fontSize = 16.sp,
+        )
+        Text(
+            text = attribution,
+            color = TidelyMuted,
+            fontFamily = SourceSans,
+            fontSize = 16.sp,
+        )
     }
 }
 
