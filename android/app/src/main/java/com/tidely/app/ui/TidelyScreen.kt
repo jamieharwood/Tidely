@@ -149,7 +149,7 @@ fun TidelyScreen(viewModel: TidelyViewModel) {
 
                 state.tides?.let { tides ->
                     TideChartPanel(tides, compact)
-                    TideSchedulePanel(tides, compact, medium)
+                    TideSchedulePanel(tides, compact)
                     TideSummaryPanel(tides, compact, medium)
                     StationBanner(tides, state.units, compact)
                     Footer(tides)
@@ -412,17 +412,13 @@ private fun SummaryCard(eyebrow: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun TideSchedulePanel(tides: TidePrediction, compact: Boolean, medium: Boolean) {
+private fun TideSchedulePanel(tides: TidePrediction, compact: Boolean) {
     val days = scheduleDays(tides)
     TidelyCard(radius = if (compact) 14.dp else 18.dp) {
         Column(Modifier.padding(if (compact) 12.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Eyebrow("Today and the next 3 days")
             Heading("High and low tides")
-            val columns = when {
-                compact -> 1
-                medium -> 2
-                else -> 4
-            }
+            val columns = scheduleColumnCount(LocalConfiguration.current.screenWidthDp)
             days.chunked(columns).forEach { rowDays ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     rowDays.forEach { day ->
@@ -434,7 +430,15 @@ private fun TideSchedulePanel(tides: TidePrediction, compact: Boolean, medium: B
                                 .padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(day.label, color = TidelyText, fontFamily = Fraunces, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                            Text(
+                                day.label,
+                                color = TidelyText,
+                                fontFamily = Fraunces,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 18.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                             if (day.events.isEmpty()) {
                                 Text("No extrema in range", color = TidelyMuted, fontFamily = SourceSans)
                             } else {
@@ -451,13 +455,29 @@ private fun TideSchedulePanel(tides: TidePrediction, compact: Boolean, medium: B
                                             fontFamily = SourceSans,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 11.sp,
+                                            maxLines = 1,
+                                            softWrap = false,
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(99.dp))
                                                 .background(if (high) TidelyHigh.copy(alpha = 0.16f) else TidelyLow.copy(alpha = 0.16f))
                                                 .padding(horizontal = 8.dp, vertical = 2.dp),
                                         )
-                                        Text(formatTime(event.time, tides.timezone), color = TidelyText, fontFamily = SourceSans, modifier = Modifier.weight(1f))
-                                        Text(formatHeight(event.height, tides.units), color = TidelyText, fontFamily = SourceSans, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            formatTime(event.time, tides.timezone),
+                                            color = TidelyText,
+                                            fontFamily = SourceSans,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Text(
+                                            formatHeight(event.height, tides.units),
+                                            color = TidelyText,
+                                            fontFamily = SourceSans,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
                                     }
                                 }
                             }

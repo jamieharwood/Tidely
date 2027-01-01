@@ -17,7 +17,7 @@ Debug APKs:
 - `app/build/outputs/apk/play/debug/app-play-debug.apk`
 - `app/build/outputs/apk/amazon/debug/app-amazon-debug.apk`
 
-Requires JDK 17+ and an Android SDK with platform 35.
+Requires JDK 17+ and an Android SDK with platform 36.
 
 `play` and `amazon` are product flavors with the same `store` dimension used by Orbitly. Tidely currently ships the same code in both flavors; the split keeps Amazon Fire builds independent of any future Play-only libraries.
 
@@ -52,7 +52,7 @@ The Amazon release APK is `app/build/outputs/apk/amazon/release/app-amazon-relea
 
 ## Device layout
 
-The UI adapts to the Galaxy Z Fold6 cover display and the unfolded inner display, including tap/drag scrubbing on the 96-hour tide curve. Tablets use the same layout at a larger width. Fire TV uses a landscape 10-foot layout: large type, visible D-pad focus, a full-width tide curve, today's highs and lows, the next 3 days, and shore selection with the remote.
+The UI adapts to the Galaxy Z Fold6 cover display and the unfolded inner display, including tap/drag scrubbing on the 96-hour tide curve. Tide-day cards use one column on compact phones, two columns on the Fold inner display and tablets, and four columns only when the window is wide enough for each HIGH/LOW row to stay on one line. Tablets use the same layout at a larger width. Fire TV uses a landscape 10-foot layout: large type, visible D-pad focus, a full-width tide curve, today's highs and lows, the next 3 days, and shore selection with the remote. Every Fire TV section is a D-pad focus target and scrolls fully into view when focused. Vertical drags that start on the tide curve still scroll the page on phones and Fire tablets.
 
 Location hardware is optional. Fire tablets and Fire TVs without GPS can still search for a shore. The Fire TV layout does not request location.
 

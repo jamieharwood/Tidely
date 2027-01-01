@@ -3,7 +3,8 @@ package com.tidely.app.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
@@ -37,6 +41,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -70,6 +75,7 @@ import com.tidely.app.ui.theme.TidelyMuted
 import com.tidely.app.ui.theme.TidelyNow
 import com.tidely.app.ui.theme.TidelyText
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.max
 
 @Composable
@@ -78,6 +84,9 @@ fun TideChartPanel(
     compact: Boolean,
     chartHeight: Dp? = null,
     television: Boolean = false,
+    televisionFocusRequester: FocusRequester? = null,
+    televisionDown: FocusRequester? = null,
+    televisionUp: FocusRequester? = null,
 ) {
     var widthPx by remember { mutableFloatStateOf(320f) }
     var scrub by remember(tides.now.time, tides.station.id) { mutableStateOf<TidePoint?>(null) }
@@ -134,21 +143,50 @@ fun TideChartPanel(
                     }
                 }
                 .pointerInput(tides.timeline, widthPx, density) {
-                    detectDragGestures(
-                        onDragStart = { offset ->
-                            val layout = buildChartLayout(tides, size.width.toFloat(), size.height.toFloat(), density)
-                            scrub = interpolate(tides.timeline, scrubTimeForX(layout, offset.x))
-                        },
-                        onDrag = { change, _ ->
-                            change.consume()
-                            val layout = buildChartLayout(tides, size.width.toFloat(), size.height.toFloat(), density)
-                            scrub = interpolate(tides.timeline, scrubTimeForX(layout, change.position.x))
-                        },
-                    )
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val layout = buildChartLayout(
+                            tides,
+                            size.width.toFloat(),
+                            size.height.toFloat(),
+                            density,
+                        )
+                        var draggingHorizontally = false
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            val dx = change.position.x - down.position.x
+                            val dy = change.position.y - down.position.y
+                            if (!draggingHorizontally && abs(dx) > viewConfiguration.touchSlop && abs(dx) > abs(dy)) {
+                                draggingHorizontally = true
+                            }
+                            if (draggingHorizontally) {
+                                if (change.positionChanged()) {
+                                    change.consume()
+                                }
+                                scrub = interpolate(tides.timeline, scrubTimeForX(layout, change.position.x))
+                            } else if (abs(dy) > viewConfiguration.touchSlop && abs(dy) > abs(dx)) {
+                                // Leave vertical drags unconsumed so the page can scroll.
+                                break
+                            }
+                        }
+                    }
                 }
             Canvas(
                 modifier = if (television) {
                     chartModifier
+                        .then(
+                            if (televisionFocusRequester != null) {
+                                Modifier.focusRequester(televisionFocusRequester)
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .focusProperties {
+                            if (televisionDown != null) down = televisionDown
+                            if (televisionUp != null) up = televisionUp
+                        }
                         .onFocusChanged { focused = it.isFocused }
                         .focusable()
                         .border(
